@@ -19,6 +19,11 @@ void WiFiManager::loop() {
     if (isConnected()) processOfflineQueue();
 }
 
+void WiFiManager::queueForLater(const String& json) {
+    saveToOfflineQueue(json);
+    Serial.printf("[WiFi] Queued (%d in queue)\n", getQueueSize());
+}
+
 bool WiFiManager::uploadData(const String& json) {
     if (!isConnected() && !connectWiFi()) { saveToOfflineQueue(json); return false; }
     if (sendPostRequest(json)) return true;

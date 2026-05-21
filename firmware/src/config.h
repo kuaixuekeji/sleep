@@ -2,7 +2,7 @@
 #define CONFIG_H
 
 // ---- WiFi ----
-#define WIFI_SSID           "loveme-5G"
+#define WIFI_SSID           "loveme"
 #define WIFI_PASSWORD       "isayesido"
 
 // ---- Server ----
@@ -20,7 +20,7 @@
 #define DELTA_THRESHOLD_LIGHT   0.04f     // Below this = light sleep, above = awake
 #define LOWPASS_ALPHA           0.1f
 
-// Hysteresis
+// Hysteresis: sleep state transitions
 #define DEEP_TO_LIGHT_WINDOWS   3
 #define LIGHT_TO_DEEP_WINDOWS   3
 #define LIGHT_TO_AWAKE_WINDOWS  2

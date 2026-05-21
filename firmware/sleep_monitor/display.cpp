@@ -3,18 +3,29 @@
 
 bool Display::begin() { M5.Lcd.setRotation(1); M5.Lcd.fillScreen(TFT_BLACK); M5.Lcd.setTextColor(TFT_WHITE, TFT_BLACK); return true; }
 
-void Display::showIdle() {
+void Display::showIdle(bool wifiConnected) {
     M5.Lcd.fillScreen(TFT_BLACK); M5.Lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+    // WiFi status top-right
+    M5.Lcd.setTextSize(1);
+    M5.Lcd.setCursor(70, 5);
+    M5.Lcd.setTextColor(wifiConnected ? TFT_GREEN : TFT_RED, TFT_BLACK);
+    M5.Lcd.println(wifiConnected ? "WiFi OK" : "WiFi OFF");
+    M5.Lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+    // Main content
     M5.Lcd.setTextSize(2); M5.Lcd.setCursor(20, 50); M5.Lcd.println("GoodNight");
     M5.Lcd.setTextSize(1); M5.Lcd.setCursor(30, 85); M5.Lcd.println("Ready");
     M5.Lcd.setCursor(20, 105); M5.Lcd.println("Press btn to start");
 }
 
-void Display::showMonitoring(SleepState state, unsigned long elapsedMin, bool presenceDetected, int fallAsleepPct) {
+void Display::showMonitoring(SleepState state, unsigned long elapsedMin, bool presenceDetected, int fallAsleepPct, bool wifiConnected) {
     M5.Lcd.fillScreen(TFT_BLACK); M5.Lcd.setTextColor(TFT_WHITE, TFT_BLACK);
     M5.Lcd.setTextSize(1); M5.Lcd.setCursor(5, 5);
     unsigned long h = elapsedMin / 60, m = elapsedMin % 60;
-    M5.Lcd.printf("Monitor %lu:%02lu", h, m);
+    M5.Lcd.printf("Mon %lu:%02lu", h, m);
+    // WiFi dot top-right
+    M5.Lcd.setCursor(105, 5);
+    M5.Lcd.setTextColor(wifiConnected ? TFT_GREEN : TFT_RED, TFT_BLACK);
+    M5.Lcd.print(wifiConnected ? "W" : "x");
 
     M5.Lcd.setTextSize(3); M5.Lcd.setCursor(30, 55);
     switch (state) {
@@ -45,6 +56,20 @@ void Display::showSession(const SleepRecord& rec) {
     M5.Lcd.setCursor(5, y); M5.Lcd.printf("Total: %dh%dm", rec.total_duration_minutes/60, rec.total_duration_minutes%60); y += 16;
     M5.Lcd.setCursor(5, y); M5.Lcd.printf("Deep: %dm Light: %dm", rec.deep_duration_minutes, rec.light_duration_minutes); y += 20;
     M5.Lcd.setTextSize(2); M5.Lcd.setCursor(40, y); M5.Lcd.printf("Score: %d", rec.score);
+}
+
+void Display::showConfirmExit() {
+    M5.Lcd.fillScreen(TFT_BLACK);
+    M5.Lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+    M5.Lcd.setTextSize(1);
+    M5.Lcd.setCursor(10, 40);
+    M5.Lcd.println("Submit this sleep?");
+    M5.Lcd.setCursor(10, 70);
+    M5.Lcd.setTextColor(TFT_GREEN, TFT_BLACK);
+    M5.Lcd.println(" Long press = YES");
+    M5.Lcd.setCursor(10, 100);
+    M5.Lcd.setTextColor(TFT_RED, TFT_BLACK);
+    M5.Lcd.println(" Short press = NO");
 }
 
 void Display::showError(const char* msg) { M5.Lcd.fillScreen(TFT_BLACK); M5.Lcd.setTextColor(TFT_RED, TFT_BLACK); M5.Lcd.setTextSize(1); M5.Lcd.setCursor(5, 50); M5.Lcd.println("Error:"); M5.Lcd.setCursor(5, 70); M5.Lcd.println(msg); }

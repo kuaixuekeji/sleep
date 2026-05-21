@@ -22,22 +22,16 @@ WiFiManager wifi;
 Storage storage;
 Display display;
 
-enum SystemState { SYS_IDLE, SYS_MONITORING, SYS_SUMMARY, SYS_ERROR };
+enum SystemState { SYS_IDLE, SYS_MONITORING, SYS_CONFIRM_EXIT, SYS_SUMMARY, SYS_ERROR };
 SystemState sysState = SYS_IDLE;
 unsigned long lastSampleUs = 0;
 bool sleepOnsetHandled = false, wakeHandled = false;
 
-// Robust button check: direct GPIO read with debounce
-// M5Stick S3 BtnA = GPIO 0, active LOW
+// Returns true on button RELEASE (click, not press)
 bool btnPressed() {
-    static bool lastState = true;
-    static unsigned long lastDebounce = 0;
-    bool reading = digitalRead(0);
-    if (reading != lastState) lastDebounce = millis();
-    if (millis() - lastDebounce > 30) {
-        if (!reading && lastState) { lastState = reading; return true; } // falling edge
-    }
-    lastState = reading;
+    static bool waiting = false;
+    if (M5.BtnA.isPressed()) { waiting = true; return false; }
+    if (waiting) { waiting = false; return true; }
     return false;
 }
 
@@ -49,10 +43,9 @@ void setup() {
     Serial.println("\n=== GoodNight Sleep Monitor ===");
     Serial.printf("Firmware: %s  Device: %s\n", FIRMWARE_VERSION, DEVICE_ID);
 
-    pinMode(0, INPUT_PULLUP);  // BtnA GPIO
     storage.begin();
     display.begin();
-    display.showIdle();
+    display.showIdle(wifi.isConnected());
 
     if (!imu.begin()) { Serial.println("IMU FAIL"); display.showError("IMU failed"); sysState = SYS_ERROR; return; }
     detector.begin();
@@ -74,7 +67,13 @@ void loop() {
     switch (sysState) {
     case SYS_IDLE: if (btnPressed()) startMonitoring(); break;
     case SYS_MONITORING: handleMonitoring(); break;
-    case SYS_SUMMARY: if (btnPressed()) { display.showIdle(); sysState = SYS_IDLE; } break;
+    case SYS_CONFIRM_EXIT: handleConfirmExit(); break;
+    case SYS_SUMMARY:
+        if (btnPressed()) {
+            display.showIdle(wifi.isConnected());
+            sysState = SYS_IDLE;
+        }
+        break;
     case SYS_ERROR: delay(1000); break;
     }
 }
@@ -84,6 +83,7 @@ void startMonitoring() {
     session.begin(storage.getUsername().c_str());
     detector.begin();
     detector.setNoiseFloor(imu.getNoiseFloor());
+    detector.confirmInBed();  // button press = manual in-bed confirmation
     audio.play(NOISE_RAIN);
     audio.setAutoOff(storage.getNoiseDuration());
     sysState = SYS_MONITORING;
@@ -92,9 +92,12 @@ void startMonitoring() {
 
 void handleMonitoring() {
     if (btnPressed()) {
-        Serial.println("[System] Manual stop");
-        audio.stop(); session.end(); detector.endSession(); uploadSessionData();
-        wakeHandled = true; sysState = SYS_SUMMARY; return;
+        Serial.println("[System] Wake — asking confirm");
+        audio.stop();
+        // Don't end session yet — user might continue
+        display.showConfirmExit();
+        sysState = SYS_CONFIRM_EXIT;
+        return;
     }
 
     unsigned long now = micros();
@@ -110,7 +113,7 @@ void handleMonitoring() {
         lastDisp = millis();
         unsigned long elap = 0;
         if (detector.getSessionStartMs() > 0) elap = (millis() - detector.getSessionStartMs()) / 60000;
-        display.showMonitoring(detector.getState(), elap, detector.hasDetectedPresence(), detector.getFallAsleepProgress());
+        display.showMonitoring(detector.getState(), elap, detector.hasDetectedPresence(), detector.getFallAsleepProgress(), wifi.isConnected());
     }
 
     if (!sleepOnsetHandled && detector.getState() == SLEEP_DEEP) {
@@ -123,9 +126,56 @@ void handleMonitoring() {
     }
 }
 
+void handleConfirmExit() {
+    static bool started = false;
+    static unsigned long downMs = 0;
+
+    if (M5.BtnA.isPressed()) {
+        if (!started) { started = true; downMs = millis(); }
+        if (millis() - downMs > 1500) {
+            Serial.println("[System] Long press — submit");
+            session.end(); detector.endSession();
+            wifi.queueForLater(session.toJson());
+            // Direct LCD draw to rule out display function issues
+            M5.Lcd.fillScreen(TFT_BLACK);
+            M5.Lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+            M5.Lcd.setTextSize(2);
+            M5.Lcd.setCursor(20, 60);
+            M5.Lcd.println("Score saved!");
+            M5.Lcd.setTextSize(1);
+            M5.Lcd.setCursor(30, 110);
+            M5.Lcd.println("Click to return");
+            sysState = SYS_SUMMARY;
+            started = false;
+            // Wait for release to avoid immediate exit
+            while (M5.BtnA.isPressed()) { M5.update(); delay(10); }
+        }
+    } else {
+        if (started && millis() - downMs < 1500) {
+            Serial.println("[System] Short press — continue");
+            unsigned long elap = (millis() - detector.getSessionStartMs()) / 60000;
+            display.showMonitoring(detector.getState(), elap, true, detector.getFallAsleepProgress(), wifi.isConnected());
+            sysState = SYS_MONITORING;
+        }
+        started = false;
+    }
+}
+
 void uploadSessionData() {
     String json = session.toJson();
-    Serial.printf("[Upload] %s\n", json.c_str());
-    if (wifi.uploadData(json)) Serial.println("[Upload] OK");
-    else Serial.printf("[Upload] Queued (%d)\n", wifi.getQueueSize());
+    Serial.printf("[Upload] Queueing: %s\n", json.c_str());
+    if (!wifi.isConnected()) {
+        wifi.uploadData(json); // saves to offline queue, no blocking
+    } else {
+        wifi.uploadData(json); // tries upload, may take time
+    }
+}
+
+void uploadDeferred() {
+    // Non-blocking: just save to queue, upload later in wifi.loop()
+    String json = session.toJson();
+    Serial.printf("[Upload] Deferred queue\n");
+    if (!wifi.isConnected()) {
+        wifi.uploadData(json);
+    }
 }

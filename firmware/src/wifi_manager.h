@@ -8,6 +8,7 @@ public:
     bool begin(); void loop();
     bool isConnected() const { return WiFi.status() == WL_CONNECTED; }
     bool uploadData(const String& json);
+    void queueForLater(const String& json);  // non-blocking save to offline queue
     void processOfflineQueue();
     int getQueueSize();
 private:

@@ -55,7 +55,7 @@ void SleepDetector::processStateTransition(WindowClass wc) {
     SleepState newState = currentState;
     switch (currentState) {
     case SLEEP_FALLING_ASLEEP:
-        if (wc == WINDOW_AWAKE || wc == WINDOW_LIGHT) bedEntryDetected = true;
+        // bedEntryDetected now set by dedicated bed entry logic in update()
         if (bedEntryDetected && consecutiveDeep >= FALLING_ASLEEP_WINDOWS) newState = SLEEP_DEEP;
         break;
     case SLEEP_DEEP:
@@ -95,6 +95,7 @@ int SleepDetector::getFallAsleepProgress() const {
     return min(100, pct);
 }
 
+void SleepDetector::confirmInBed() { bedEntryDetected = true; Serial.println("[Det] Manual IN BED"); }
 void SleepDetector::endSession() { accumulateStateDuration(currentState); currentState = SLEEP_ENDED; }
 
 const char* SleepDetector::stateName(SleepState s) {

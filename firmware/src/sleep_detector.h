@@ -24,6 +24,7 @@ public:
     unsigned long getMovementCount() const { return movementCount; }
     void endSession();
     bool hasDetectedPresence() const { return bedEntryDetected; }
+    void confirmInBed();
     int getFallAsleepProgress() const;
 
 private:
