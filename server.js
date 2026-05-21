@@ -99,7 +99,6 @@ function handleLogin(req, res, body, query) {
             jsonResponse(res, { success: false, error: '用户名或密码错误' }, 401);
             return;
         }
-        // Dev mode: plain text password check
         let valid = false;
         try {
             const bcrypt = require('bcryptjs');

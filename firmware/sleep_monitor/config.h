@@ -2,8 +2,8 @@
 #define CONFIG_H
 
 // ---- WiFi ----
-#define WIFI_SSID           "loveme"
-#define WIFI_PASSWORD       "isayesido"
+#define WIFI_SSID           "username"
+#define WIFI_PASSWORD       "password"
 
 // ---- Server ----
 #define SERVER_URL          "http://127.0.0.1:8080/backend/api.php?action=upload"
