@@ -1,0 +1,19 @@
+{
+  "username": "admin",
+  "date": "2026-05-06",
+  "sleep_time": "23:11",
+  "wake_time": "07:22",
+  "total_duration_minutes": 393,
+  "deep_duration_minutes": 99,
+  "light_duration_minutes": 280,
+  "awake_duration_minutes": 14,
+  "movement_count": 10,
+  "score": 86,
+  "score_tier": "excellent",
+  "white_noise_used": true,
+  "white_noise_type": "rain",
+  "device_id": "m5stick-s3-001",
+  "firmware_version": "1.0.0",
+  "recorded_at": "2026-05-21T18:45:26.180Z",
+  "saved_at": "2026-05-21T18:45:26.180Z"
+}

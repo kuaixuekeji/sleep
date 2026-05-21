@@ -1,19 +1,19 @@
 {
   "username": "admin",
   "date": "2026-05-14",
-  "sleep_time": "23:15",
-  "wake_time": "06:02",
-  "total_duration_minutes": 474,
-  "deep_duration_minutes": 130,
-  "light_duration_minutes": 299,
+  "sleep_time": "23:28",
+  "wake_time": "07:00",
+  "total_duration_minutes": 479,
+  "deep_duration_minutes": 122,
+  "light_duration_minutes": 312,
   "awake_duration_minutes": 45,
   "movement_count": 4,
-  "score": 83,
-  "score_tier": "good",
+  "score": 69,
+  "score_tier": "average",
   "white_noise_used": true,
   "white_noise_type": "rain",
   "device_id": "m5stick-s3-001",
   "firmware_version": "1.0.0",
-  "recorded_at": "2026-05-21T15:18:09.463Z",
-  "saved_at": "2026-05-21T15:18:09.463Z"
+  "recorded_at": "2026-05-21T18:45:26.239Z",
+  "saved_at": "2026-05-21T18:45:26.239Z"
 }
