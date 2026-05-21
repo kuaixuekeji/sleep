@@ -27,6 +27,20 @@ SystemState sysState = SYS_IDLE;
 unsigned long lastSampleUs = 0;
 bool sleepOnsetHandled = false, wakeHandled = false;
 
+// Robust button check: direct GPIO read with debounce
+// M5Stick S3 BtnA = GPIO 0, active LOW
+bool btnPressed() {
+    static bool lastState = true;
+    static unsigned long lastDebounce = 0;
+    bool reading = digitalRead(0);
+    if (reading != lastState) lastDebounce = millis();
+    if (millis() - lastDebounce > 30) {
+        if (!reading && lastState) { lastState = reading; return true; } // falling edge
+    }
+    lastState = reading;
+    return false;
+}
+
 void setup() {
     auto cfg = M5.config();
     M5.begin(cfg);
@@ -35,6 +49,7 @@ void setup() {
     Serial.println("\n=== GoodNight Sleep Monitor ===");
     Serial.printf("Firmware: %s  Device: %s\n", FIRMWARE_VERSION, DEVICE_ID);
 
+    pinMode(0, INPUT_PULLUP);  // BtnA GPIO
     storage.begin();
     display.begin();
     display.showIdle();
@@ -57,9 +72,9 @@ void loop() {
     audio.loop(); ble.loop(); wifi.loop();
 
     switch (sysState) {
-    case SYS_IDLE: if (M5.BtnA.wasPressed()) startMonitoring(); break;
+    case SYS_IDLE: if (btnPressed()) startMonitoring(); break;
     case SYS_MONITORING: handleMonitoring(); break;
-    case SYS_SUMMARY: if (M5.BtnA.wasPressed()) { display.showIdle(); sysState = SYS_IDLE; } break;
+    case SYS_SUMMARY: if (btnPressed()) { display.showIdle(); sysState = SYS_IDLE; } break;
     case SYS_ERROR: delay(1000); break;
     }
 }
@@ -76,7 +91,7 @@ void startMonitoring() {
 }
 
 void handleMonitoring() {
-    if (M5.BtnA.wasPressed()) {
+    if (btnPressed()) {
         Serial.println("[System] Manual stop");
         audio.stop(); session.end(); detector.endSession(); uploadSessionData();
         wakeHandled = true; sysState = SYS_SUMMARY; return;
