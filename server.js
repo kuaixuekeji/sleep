@@ -2,6 +2,15 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+// Node 14 polyfill
+function randomUUID() {
+    if (crypto.randomUUID) return randomUUID();
+    const bytes = crypto.randomBytes(16);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = bytes.toString('hex');
+    return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+}
 
 const PORT = 8080;
 const ROOT = __dirname;
@@ -110,7 +119,7 @@ function handleLogin(req, res, body, query) {
             jsonResponse(res, { success: false, error: '用户名或密码错误' }, 401);
             return;
         }
-        const sid = crypto.randomUUID();
+        const sid = randomUUID();
         sessions[sid] = { username: found.username, display_name: found.display_name || found.username };
         jsonResponse(res, {
             success: true,
