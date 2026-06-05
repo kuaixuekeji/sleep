@@ -34,6 +34,10 @@ bool EnvSensor::readSHT30(float& temp, float& humid) {
     uint8_t buf[6];
     for (int i = 0; i < 6; i++) buf[i] = Wire.read();
 
+    // Validate CRC: buf[2] = CRC(buf[0],buf[1]), buf[5] = CRC(buf[3],buf[4])
+    if (crc8(buf, 2) != buf[2]) return false;
+    if (crc8(&buf[3], 2) != buf[5]) return false;
+
     uint16_t st = (buf[0] << 8) | buf[1];
     uint16_t srh = (buf[3] << 8) | buf[4];
 
@@ -65,6 +69,10 @@ bool EnvSensor::initQMP6988() {
     if (Wire.available()) {
         uint8_t chipId = Wire.read();
         Serial.printf("[QMP6988] Chip ID: 0x%02X (expected 0x5C)\n", chipId);
+        if (chipId != 0x5C) {
+            Serial.printf("[QMP6988] Wrong chip ID, aborting\n");
+            return false;
+        }
     }
 
     // Read calibration coefficients (0xA0-0xB7, 24 bytes)
@@ -88,16 +96,17 @@ bool EnvSensor::initQMP6988() {
     bpat2= ((uint16_t)cal[20] << 8) | cal[21];
     bpat3= ((uint16_t)cal[22] << 8) | cal[23];
 
-    // Configure: temp oversampling 8x, press oversampling 8x, IIR off
+    // Configure 0xF4 (CTRLMEAS): power mode normal [1:0]=3, temp OS 8x [7:5]=4, press OS 8x [4:2]=4
+    // Value: (4<<5) | (4<<2) | 0x03 = 0x80 | 0x10 | 0x03 = 0x93
     Wire.beginTransmission(QMP6988_ADDR);
     Wire.write(0xF4);
-    Wire.write(0x66);
+    Wire.write(0x93);
     Wire.endTransmission();
 
-    // Power mode: normal
+    // Configure 0xF1 (CONFIG): IIR filter off
     Wire.beginTransmission(QMP6988_ADDR);
     Wire.write(0xF1);
-    Wire.write(0x03);
+    Wire.write(0x00);
     Wire.endTransmission();
 
     return true;
@@ -106,10 +115,10 @@ bool EnvSensor::initQMP6988() {
 bool EnvSensor::readQMP6988(float& pressure, float& temp) {
     if (!qmp6988Found) return false;
 
-    // Read raw temp (0xFC-0xFE) and pressure (0xF9-0xFB)
+    // Read raw pressure (0xF7-0xF9) and temp (0xFA-0xFC)
     uint8_t raw[6];
     Wire.beginTransmission(QMP6988_ADDR);
-    Wire.write(0xF9);
+    Wire.write(0xF7);
     Wire.endTransmission();
     Wire.requestFrom(QMP6988_ADDR, (uint8_t)6);
     for (int i = 0; i < 6; i++) raw[i] = (i < Wire.available()) ? Wire.read() : 0;
