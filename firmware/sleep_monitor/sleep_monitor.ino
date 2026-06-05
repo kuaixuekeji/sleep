@@ -24,7 +24,7 @@ Storage storage;
 Display display;
 SensorDebug sensorDebug;
 
-enum SystemState { SYS_IDLE, SYS_MONITORING, SYS_CONFIRM_EXIT, SYS_SUMMARY, SYS_ERROR, SYS_DEBUG };
+enum SystemState { SYS_IDLE, SYS_MONITORING, SYS_CONFIRM_EXIT, SYS_SUMMARY, SYS_ERROR, SYS_DEBUG_MODE };
 SystemState sysState = SYS_IDLE;
 unsigned long lastSampleUs = 0;
 bool sleepOnsetHandled = false, wakeHandled = false;
@@ -75,11 +75,11 @@ void loop() {
             g12Holding = true;
             g12DownMs = millis();
         }
-        if (sysState != SYS_DEBUG && millis() - g12DownMs > DEBUG_ENTER_HOLD_MS) {
+        if (sysState != SYS_DEBUG_MODE && millis() - g12DownMs > DEBUG_ENTER_HOLD_MS) {
             Serial.println("[System] Enter DEBUG mode");
             sensorDebug.begin();
             sensorDebug.imuRef = &imu;
-            sysState = SYS_DEBUG;
+            sysState = SYS_DEBUG_MODE;
             g12Holding = false;
             while (M5.BtnB.isPressed()) { M5.update(); delay(10); }
             M5.BtnB.wasPressed();  // flush stale press event from entry
@@ -89,8 +89,8 @@ void loop() {
         g12Holding = false;
     }
 
-    // --- SYS_DEBUG: delegate to debug module ---
-    if (sysState == SYS_DEBUG) {
+    // --- SYS_DEBUG_MODE: delegate to debug module ---
+    if (sysState == SYS_DEBUG_MODE) {
         sensorDebug.loop();
         if (sensorDebug.isExiting()) {
             Serial.println("[System] Exit DEBUG mode");
@@ -111,7 +111,7 @@ void loop() {
         }
         break;
     case SYS_ERROR: delay(1000); break;
-    case SYS_DEBUG: break; // handled before switch
+    case SYS_DEBUG_MODE: break; // handled before switch
     }
 }
 

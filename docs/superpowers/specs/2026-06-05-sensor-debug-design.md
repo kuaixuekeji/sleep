@@ -43,15 +43,15 @@
 ### 修改文件
 
 - `config.h` — 添加引脚宏定义（`FSR1_PIN G0`、`FSR2_PIN G1`、`LIGHT_ADC_PINS {G26, G36}`）、I2C 地址
-- `sleep_monitor.ino` — 添加 `SYS_DEBUG` 状态。在任意状态下长按 G12（3 秒）进入调试模式；在调试模式下短按 G12 退出。
+- `sleep_monitor.ino` — 添加 `SYS_DEBUG_MODE` 状态。在任意状态下长按 G12（3 秒）进入调试模式；在调试模式下短按 G12 退出。
 
 ### 状态机
 
 ```
-SYS_IDLE --[G12 长按3秒]--> SYS_DEBUG --[G12 短按]--> SYS_IDLE
+SYS_IDLE --[G12 长按3秒]--> SYS_DEBUG_MODE --[G12 短按]--> SYS_IDLE
 ```
 
-SYS_DEBUG 内部由 sensor_debug.loop() 处理翻页、读取和屏幕刷新。
+SYS_DEBUG_MODE 内部由 sensor_debug.loop() 处理翻页、读取和屏幕刷新。
 
 ### 库依赖
 

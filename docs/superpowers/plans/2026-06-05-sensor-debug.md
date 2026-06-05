@@ -4,7 +4,7 @@
 
 **Goal:** 在 M5Stick S3 上实现传感器调试模式，分 4 页显示所有传感器实时数据，验证硬件连接。
 
-**Architecture:** 新增独立模块 `sensor_env`（SHT30+QMP6988 驱动）和 `sensor_debug`（调试 UI），通过状态机 `SYS_DEBUG` 集成到主程序。G12 长按 3 秒进入，G12 短按退出，G11 翻页。
+**Architecture:** 新增独立模块 `sensor_env`（SHT30+QMP6988 驱动）和 `sensor_debug`（调试 UI），通过状态机 `SYS_DEBUG_MODE` 集成到主程序。G12 长按 3 秒进入，G12 短按退出，G11 翻页。
 
 **Tech Stack:** M5Unified, Wire(I2C), analogRead(ADC), 纯 Arduino C++
 
@@ -292,7 +292,7 @@ git commit -m "feat(sensor): add SHT30 and QMP6988 driver"
 class SensorDebug {
 public:
     bool begin();
-    void loop();           // call each iteration when in SYS_DEBUG
+    void loop();           // call each iteration when in SYS_DEBUG_MODE
     bool isExiting();      // returns true when user exits debug mode
 
 private:
@@ -585,7 +585,7 @@ git commit -m "feat(debug): add sensor debug module with 4-page display"
 **Files:**
 - Modify: `firmware/sleep_monitor/sleep_monitor.ino`
 
-- [ ] **Step 1: 添加 include、全局对象和 SYS_DEBUG 状态**
+- [ ] **Step 1: 添加 include、全局对象和 SYS_DEBUG_MODE 状态**
 
 修改 sleep_monitor.ino 头部，在现有 include 后添加：
 
@@ -600,10 +600,10 @@ git commit -m "feat(debug): add sensor debug module with 4-page display"
 SensorDebug sensorDebug;
 ```
 
-在 `enum SystemState` 中添加 `SYS_DEBUG`：
+在 `enum SystemState` 中添加 `SYS_DEBUG_MODE`：
 
 ```cpp
-enum SystemState { SYS_IDLE, SYS_MONITORING, SYS_CONFIRM_EXIT, SYS_SUMMARY, SYS_ERROR, SYS_DEBUG };
+enum SystemState { SYS_IDLE, SYS_MONITORING, SYS_CONFIRM_EXIT, SYS_SUMMARY, SYS_ERROR, SYS_DEBUG_MODE };
 ```
 
 在 `setup()` 中的 `display.showIdle(...)` 之前，初始化 debug 模块并传 IMU 引用：
@@ -615,7 +615,7 @@ sensorDebug.begin();
 // sensorDebug.imuRef = &imu;
 ```
 
-修改 `loop()` 添加 debug 入口检测和 debug 状态处理。找到 switch 语句，在 `case SYS_IDLE` 之前添加 G12 检测，在 switch 中添加 SYS_DEBUG case：
+修改 `loop()` 添加 debug 入口检测和 debug 状态处理。找到 switch 语句，在 `case SYS_IDLE` 之前添加 G12 检测，在 switch 中添加 SYS_DEBUG_MODE case：
 
 ```cpp
 void loop() {
@@ -631,11 +631,11 @@ void loop() {
             g12Holding = true;
             g12DownMs = millis();
         }
-        if (sysState != SYS_DEBUG && millis() - g12DownMs > DEBUG_ENTER_HOLD_MS) {
+        if (sysState != SYS_DEBUG_MODE && millis() - g12DownMs > DEBUG_ENTER_HOLD_MS) {
             Serial.println("[System] Enter DEBUG mode");
             sensorDebug.begin();
             sensorDebug.imuRef = &imu;  // pass IMU reference
-            sysState = SYS_DEBUG;
+            sysState = SYS_DEBUG_MODE;
             g12Holding = false;
             // Wait for release
             while (M5.BtnB.isPressed()) { M5.update(); delay(10); }
@@ -645,8 +645,8 @@ void loop() {
         g12Holding = false;
     }
 
-    // --- Global: SYS_DEBUG handles its own loop ---
-    if (sysState == SYS_DEBUG) {
+    // --- Global: SYS_DEBUG_MODE handles its own loop ---
+    if (sysState == SYS_DEBUG_MODE) {
         sensorDebug.loop();
         if (sensorDebug.isExiting()) {
             Serial.println("[System] Exit DEBUG mode");
@@ -676,7 +676,7 @@ IMUSensor* imuRef = nullptr;  // set by main after begin()
 
 ```bash
 git add firmware/sleep_monitor/sleep_monitor.ino firmware/sleep_monitor/sensor_debug.h
-git commit -m "feat(main): integrate SYS_DEBUG state with G12 entry/exit"
+git commit -m "feat(main): integrate SYS_DEBUG_MODE state with G12 entry/exit"
 ```
 
 ---
