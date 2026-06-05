@@ -42,4 +42,18 @@
 #define MAX_OFFLINE_QUEUE   30
 #define NVS_NAMESPACE       "sleep"
 
+// ---- Sensor Pins ----
+#define FSR1_PIN            0
+#define FSR2_PIN            1
+#define LIGHT_ADC_PIN_A     26
+#define LIGHT_ADC_PIN_B     36
+
+// ---- I2C Addresses ----
+#define SHT30_ADDR          0x44
+#define QMP6988_ADDR        0x70
+
+// ---- Debug Mode ----
+#define DEBUG_REFRESH_MS    500
+#define DEBUG_ENTER_HOLD_MS 3000
+
 #endif
