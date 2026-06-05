@@ -1,77 +1,70 @@
-# Sensor Debug Mode Design
+# 传感器调试模式设计
 
-## Overview
+## 概述
 
-Add a debug mode to the GoodNight firmware that displays real-time sensor readings on the M5Stick S3 screen. Used to verify all sensor hardware is connected and working before writing sleep detection logic.
+在 GoodNight 固件中新增调试模式，在 M5Stick S3 屏幕上实时显示所有传感器数据。用于在编写睡眠检测逻辑之前，确认所有传感器硬件连接正常、工作正常。
 
-## Sensors
+## 传感器清单
 
-| Sensor | Model | Interface | Pin | I2C Addr |
-|--------|-------|-----------|-----|----------|
-| Temp/Humidity | SHT30 | I2C (Grove Hub) | G32 SDA, G33 SCL | 0x44 |
-| Barometric Pressure | QMP6988 | I2C (Grove Hub) | G32 SDA, G33 SCL | 0x70 |
-| Light | M5Stack Unit Light (analog) | Grove Hub analog | G26 or G36 (TBD by scan) | — |
-| Pressure #1 | FSR402 + 47K divider | Analog | G0 | — |
-| Pressure #2 | FSR402 + 47K divider | Analog | G1 | — |
-| IMU | Built-in (BMI270 or MPU6886) | Internal I2C | — | — |
+| 传感器 | 型号 | 接口 | 引脚 | I2C 地址 |
+|--------|------|------|------|----------|
+| 温湿度 | SHT30 | I2C（Grove Hub） | G32 SDA, G33 SCL | 0x44 |
+| 气压 | QMP6988 | I2C（Grove Hub） | G32 SDA, G33 SCL | 0x70 |
+| 光照 | M5Stack Unit Light（模拟） | Grove Hub 模拟口 | G26 或 G36（代码扫描确定） | — |
+| 压力 #1 | FSR402 + 47K 分压电阻 | 模拟 | G0 | — |
+| 压力 #2 | FSR402 + 47K 分压电阻 | 模拟 | G1 | — |
+| IMU | 内置（BMI270 或 MPU6886） | 内部 I2C | — | — |
 
-## UI Design
+## 界面设计
 
-4-page layout, small screen, BtnA to navigate.
+4 页布局，小屏幕适配，BtnA 按键翻页。
 
-- **Page 1 — Environment:** Temperature, humidity, barometric pressure, light voltage
-- **Page 2 — Pressure:** FSR1/FSR2 raw ADC values and voltage
-- **Page 3 — IMU:** Accelerometer X/Y/Z, magnitude, noise floor
-- **Page 4 — Diagnostics:** I2C bus scan results, all sensor status (OK/FAIL)
+- **第 1 页 — 环境：** 温度、湿度、气压、光照电压
+- **第 2 页 — 压力：** FSR1/FSR2 原始 ADC 值和换算电压
+- **第 3 页 — IMU：** 加速度 X/Y/Z、合量、噪声底
+- **第 4 页 — 诊断：** I2C 总线扫描结果、所有传感器状态（OK/FAIL）
 
-Interaction: short press = next page, long press 1.5s = exit debug, refresh every 500ms.
+交互方式：短按 = 下一页，长按 1.5s = 退出调试，每 500ms 自动刷新。
 
-## Architecture
+## 架构
 
-### New files
+### 新增文件
 
-- `sensor_debug.h` / `sensor_debug.cpp` — Debug mode state machine, sensor reading, display rendering. Self-contained module, owns all debug display logic.
-- `sensor_env.h` / `sensor_env.cpp` — SHT30 + QMP6988 wrapper. Reusable beyond debug mode for normal monitoring.
+- `sensor_debug.h` / `sensor_debug.cpp` — 调试模式状态机、传感器读取、屏幕渲染。独立的调试模块，拥有全部调试显示逻辑。
+- `sensor_env.h` / `sensor_env.cpp` — SHT30 + QMP6988 封装。可在调试模式之外复用，供后续正常监测使用。
 
-### Modified files
+### 修改文件
 
-- `config.h` — Add pin defines (`FSR1_PIN G0`, `FSR2_PIN G1`, `LIGHT_ADC_PINS {G26, G36}`), I2C addresses
-- `sleep_monitor.ino` — Add `SYS_DEBUG` state. Long press BtnA (3s) from IDLE enters debug mode. Debug mode handles its own loop internally.
+- `config.h` — 添加引脚宏定义（`FSR1_PIN G0`、`FSR2_PIN G1`、`LIGHT_ADC_PINS {G26, G36}`）、I2C 地址
+- `sleep_monitor.ino` — 添加 `SYS_DEBUG` 状态。在 IDLE 状态下长按 BtnA（3s）进入调试模式。调试模式在自己的 loop 中独立运行。
 
-### State machine
+### 状态机
 
 ```
-SYS_IDLE --[long press 3s]--> SYS_DEBUG --[long press 1.5s]--> SYS_IDLE
+SYS_IDLE --[长按 3 秒]--> SYS_DEBUG --[长按 1.5 秒]--> SYS_IDLE
 ```
 
-Inside SYS_DEBUG: sensor_debug.loop() handles page switching, reading, and display refresh.
+SYS_DEBUG 内部由 sensor_debug.loop() 处理翻页、读取和屏幕刷新。
 
-### Libraries
+### 库依赖
 
-M5Unified covers all sensor I2C/ADC/LCD needs. No additional dependencies.
+M5Unified 已覆盖所有 I2C/ADC/LCD 需求。无需额外依赖。
 
-## Debug Module Detail
+## 调试模块设计
 
 ```
 class SensorDebug {
     int currentPage;           // 0-3
     unsigned long lastRefresh;
     EnvSensor env;             // SHT30 + QMP6988
-    int lightPin;              // discovered ADC pin
+    int lightPin;              // 扫描确定的光照 ADC 引脚
 
-    void begin();              // init all sensors, scan I2C, find light pin
-    void loop();               // handle button, refresh display
-    void readAll();            // sample all sensors
-    void drawPage(int page);   // render current page
-    int scanLightPin();        // try each candidate ADC pin, pick one with signal
+    void begin();              // 初始化所有传感器, 扫描 I2C, 确定光照引脚
+    void loop();               // 处理按键, 刷新显示
+    void readAll();            // 采集全部传感器
+    void drawPage(int page);   // 渲染当前页
+    int scanLightPin();        // 逐个尝试候选 ADC 引脚, 选有信号的那个
 };
 ```
 
-Sensor failed → display "FAIL" instead of numeric value. OK sensors show live data.
-
-## Self-Review
-
-- No placeholders or TBDs — pin assignments are concrete, I2C addresses are known
-- Scope is focused: debug-only display, no sleep logic changes
-- Light sensor pin detection via scan handles the hardware uncertainty
-- Sensor_env wrapper is reusable for future monitoring code
+传感器故障 → 显示 "FAIL" 替代数值。正常传感器显示实时数据。
