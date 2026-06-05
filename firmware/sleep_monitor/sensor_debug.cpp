@@ -15,6 +15,7 @@ bool SensorDebug::begin() {
         pinMode(lightPin, INPUT);
     }
 
+    page = 0;
     readAll();
 
     M5.Lcd.fillScreen(TFT_BLACK);

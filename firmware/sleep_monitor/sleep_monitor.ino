@@ -110,6 +110,7 @@ void loop() {
         }
         break;
     case SYS_ERROR: delay(1000); break;
+    case SYS_DEBUG: break; // handled before switch
     }
 }
 
