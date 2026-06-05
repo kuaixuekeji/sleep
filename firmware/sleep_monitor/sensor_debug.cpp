@@ -71,6 +71,13 @@ void SensorDebug::loop() {
         page = (page + 1) % 4;
         Serial.printf("[DEBUG] Switch to page %d\n", page);
         M5.Lcd.fillScreen(TFT_BLACK);
+        readAll();
+        switch (page) {
+            case 0: drawEnvPage(); break;
+            case 1: drawPressurePage(); break;
+            case 2: drawIMUPage(); break;
+            case 3: drawDiagPage(); break;
+        }
     }
 
     // Auto refresh
@@ -145,20 +152,33 @@ void SensorDebug::drawPressurePage() {
     M5.Lcd.setCursor(2, 2);
     M5.Lcd.print("[FSR] P2/4");
 
+    bool fsr1ok = (fsr1Raw > 10 && fsr1Raw < 4080);
+    bool fsr2ok = (fsr2Raw > 10 && fsr2Raw < 4080);
+
     M5.Lcd.setTextSize(2);
     M5.Lcd.setCursor(5, 25);
-    float v1 = fsr1Raw * 3.3f / 4095.0f;
-    M5.Lcd.setTextColor(TFT_ORANGE, TFT_BLACK);
-    M5.Lcd.printf("F1 ADC:%-4d", fsr1Raw);
-    M5.Lcd.setCursor(5, 55);
-    M5.Lcd.printf("   %.2fV", v1);
+    if (fsr1ok) {
+        float v1 = fsr1Raw * 3.3f / 4095.0f;
+        M5.Lcd.setTextColor(TFT_ORANGE, TFT_BLACK);
+        M5.Lcd.printf("F1 ADC:%-4d", fsr1Raw);
+        M5.Lcd.setCursor(5, 55);
+        M5.Lcd.printf("   %.2fV", v1);
+    } else {
+        M5.Lcd.setTextColor(TFT_RED, TFT_BLACK);
+        M5.Lcd.print("F1 FAIL");
+    }
 
     M5.Lcd.setCursor(5, 85);
-    float v2 = fsr2Raw * 3.3f / 4095.0f;
-    M5.Lcd.setTextColor(TFT_PINK, TFT_BLACK);
-    M5.Lcd.printf("F2 ADC:%-4d", fsr2Raw);
-    M5.Lcd.setCursor(5, 115);
-    M5.Lcd.printf("   %.2fV", v2);
+    if (fsr2ok) {
+        float v2 = fsr2Raw * 3.3f / 4095.0f;
+        M5.Lcd.setTextColor(TFT_PINK, TFT_BLACK);
+        M5.Lcd.printf("F2 ADC:%-4d", fsr2Raw);
+        M5.Lcd.setCursor(5, 115);
+        M5.Lcd.printf("   %.2fV", v2);
+    } else {
+        M5.Lcd.setTextColor(TFT_RED, TFT_BLACK);
+        M5.Lcd.print("F2 FAIL");
+    }
 }
 
 void SensorDebug::drawIMUPage() {
@@ -166,6 +186,14 @@ void SensorDebug::drawIMUPage() {
     M5.Lcd.setTextSize(1);
     M5.Lcd.setCursor(2, 2);
     M5.Lcd.print("[IMU] P3/4");
+
+    if (imuRef == nullptr || mag == 0) {
+        M5.Lcd.setTextSize(2);
+        M5.Lcd.setTextColor(TFT_RED, TFT_BLACK);
+        M5.Lcd.setCursor(60, 55);
+        M5.Lcd.print("IMU FAIL");
+        return;
+    }
 
     M5.Lcd.setTextSize(1);
     M5.Lcd.setCursor(5, 20);
