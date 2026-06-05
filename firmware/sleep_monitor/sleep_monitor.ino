@@ -12,6 +12,7 @@
 #include "wifi_manager.h"
 #include "storage.h"
 #include "display.h"
+#include "sensor_debug.h"
 
 IMUSensor imu;
 SleepDetector detector;
@@ -21,8 +22,9 @@ BLEController ble;
 WiFiManager wifi;
 Storage storage;
 Display display;
+SensorDebug sensorDebug;
 
-enum SystemState { SYS_IDLE, SYS_MONITORING, SYS_CONFIRM_EXIT, SYS_SUMMARY, SYS_ERROR };
+enum SystemState { SYS_IDLE, SYS_MONITORING, SYS_CONFIRM_EXIT, SYS_SUMMARY, SYS_ERROR, SYS_DEBUG };
 SystemState sysState = SYS_IDLE;
 unsigned long lastSampleUs = 0;
 bool sleepOnsetHandled = false, wakeHandled = false;
@@ -63,6 +65,39 @@ void setup() {
 void loop() {
     M5.update();
     audio.loop(); ble.loop(); wifi.loop();
+
+    // --- G12 long press (3s) → enter debug from any state ---
+    static unsigned long g12DownMs = 0;
+    static bool g12Holding = false;
+
+    if (M5.BtnB.isPressed()) {
+        if (!g12Holding) {
+            g12Holding = true;
+            g12DownMs = millis();
+        }
+        if (sysState != SYS_DEBUG && millis() - g12DownMs > DEBUG_ENTER_HOLD_MS) {
+            Serial.println("[System] Enter DEBUG mode");
+            sensorDebug.begin();
+            sensorDebug.imuRef = &imu;
+            sysState = SYS_DEBUG;
+            g12Holding = false;
+            while (M5.BtnB.isPressed()) { M5.update(); delay(10); }
+            return;
+        }
+    } else {
+        g12Holding = false;
+    }
+
+    // --- SYS_DEBUG: delegate to debug module ---
+    if (sysState == SYS_DEBUG) {
+        sensorDebug.loop();
+        if (sensorDebug.isExiting()) {
+            Serial.println("[System] Exit DEBUG mode");
+            display.showIdle(wifi.isConnected());
+            sysState = SYS_IDLE;
+        }
+        return;
+    }
 
     switch (sysState) {
     case SYS_IDLE: if (btnPressed()) startMonitoring(); break;
