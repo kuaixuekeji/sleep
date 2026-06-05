@@ -74,6 +74,7 @@ void loop() {
         if (!g12Holding) {
             g12Holding = true;
             g12DownMs = millis();
+            Serial.println("[Btn] G12 pressed - hold 3s for debug");
         }
         if (sysState != SYS_DEBUG_MODE && millis() - g12DownMs > DEBUG_ENTER_HOLD_MS) {
             Serial.println("[System] Enter DEBUG mode");

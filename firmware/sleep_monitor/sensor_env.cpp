@@ -2,8 +2,8 @@
 #include "config.h"
 
 bool EnvSensor::begin() {
-    Wire.begin();
-    delay(100);
+    // M5Unified already initializes Wire with correct pins
+    delay(10);
 
     // Probe SHT30
     Wire.beginTransmission(SHT30_ADDR);
