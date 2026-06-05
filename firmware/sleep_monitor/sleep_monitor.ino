@@ -82,6 +82,7 @@ void loop() {
             sysState = SYS_DEBUG;
             g12Holding = false;
             while (M5.BtnB.isPressed()) { M5.update(); delay(10); }
+            M5.BtnB.wasPressed();  // flush stale press event from entry
             return;
         }
     } else {
